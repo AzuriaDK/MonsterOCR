@@ -145,7 +145,8 @@ $admin = is_admin();
       <label for="model">Model</label>
       <input id="model" list="models" autocomplete="off">
       <datalist id="models"><option value="gemini-3.5-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"></datalist>
-      <div class="row"><button class="prim" type="submit">Gem</button><button id="clrkey" class="ghost" type="button">Fjern nøgle</button></div>
+      <div class="row"><button class="prim" type="submit">Gem</button><button id="testkey" class="ghost" type="button">Test nøgle</button><button id="clrkey" class="ghost" type="button">Fjern nøgle</button></div>
+      <p class="note">“Test nøgle” sender et lille kald til Gemini med nøglen i feltet (eller den gemte, hvis feltet er tomt) og den valgte model. Intet bliver gemt.</p>
       <div id="smsg" class="msg"></div>
     </form>
     <form id="pwf" class="form" style="margin-top:20px">

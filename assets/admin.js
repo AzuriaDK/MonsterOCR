@@ -165,6 +165,12 @@ $('sf').addEventListener('submit', async e => {
   try { await api('settings', {key: $('key').value.trim(), model: $('model').value.trim()}); $('key').value = ''; say($('smsg'), 'Gemt.'); loadStatus(); }
   catch (err) { say($('smsg'), err.message, true); }
 });
+$('testkey').onclick = async e => {
+  const b = e.currentTarget; b.disabled = true; say($('smsg'), 'Tester nøglen mod ' + ($('model').value.trim() || 'standardmodellen') + ' …');
+  try { const j = await api('testkey', {key: $('key').value.trim(), model: $('model').value.trim()}); say($('smsg'), '✓ Nøglen virker med ' + j.model + ' (' + (j.ms / 1000).toFixed(1) + ' s' + (j.reply ? ', svar: ' + j.reply : '') + ').' + (j.tested === 'ny' ? ' Husk at trykke Gem.' : '')); }
+  catch (err) { say($('smsg'), '✗ ' + err.message, true); }
+  b.disabled = false;
+};
 $('clrkey').onclick = async () => { try { await api('settings', {clear_key: 1}); say($('smsg'), 'Nøglen er fjernet.'); loadStatus(); } catch (e) { say($('smsg'), e.message, true); } };
 $('pwf').addEventListener('submit', async e => {
   e.preventDefault();

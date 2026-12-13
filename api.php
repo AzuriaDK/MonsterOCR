@@ -108,12 +108,24 @@ try {
                 set_setting('gemini_model', $m);
             }
             if (!empty($_POST['clear_key'])) set_setting('gemini_key', null);
-            $k = trim((string)($_POST['key'] ?? ''));
+            $k = clean_key((string)($_POST['key'] ?? ''));
             if ($k !== '') {
-                if (!preg_match('/^[A-Za-z0-9_\-]{20,120}$/', $k)) json_out(['error' => 'Nøglen ser ikke rigtig ud.'], 400);
+                if (!valid_key($k)) json_out(['error' => 'Nøglen indeholder ugyldige tegn – tjek at den er kopieret korrekt.'], 400);
                 set_setting('gemini_key', $k);
             }
             json_out(['ok' => true]);
+        }
+
+        case 'testkey': {
+            // Tester en ny (ikke gemt) nøgle, eller den gemte, hvis feltet er tomt.
+            $k = clean_key((string)($_POST['key'] ?? ''));
+            if ($k === '') $k = api_key();
+            if ($k === '') json_out(['error' => 'Der er ingen nøgle at teste. Indsæt en nøgle i feltet.'], 400);
+            if (!valid_key($k)) json_out(['error' => 'Nøglen indeholder ugyldige tegn – tjek at den er kopieret korrekt.'], 400);
+            $m = trim((string)($_POST['model'] ?? '')) ?: model();
+            if (!preg_match('/^[a-z0-9.\-]{3,60}$/', $m)) json_out(['error' => 'Ugyldigt modelnavn.'], 400);
+            $r = gemini_ping($k, $m);
+            json_out($r + ['model' => $m, 'tested' => (clean_key((string)($_POST['key'] ?? '')) !== '' ? 'ny' : 'gemt')]);
         }
 
         case 'password': {

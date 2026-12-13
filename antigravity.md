@@ -124,6 +124,7 @@ Bed brugeren om at:
 2. Gå til **Indstillinger**:
    - Indsætte deres Gemini API-nøgle fra https://aistudio.google.com/apikey
    - Vælge model, fx `gemini-3.5-flash` eller `gemini-3.6-flash`
+   - Trykke **Test nøgle** og derefter **Gem**
 3. Skifte adgangskoden med det samme, under **Indstillinger → Skift adgangskode**.
 4. Gå til **Test aflæsning** og trække nogle dåsetap-billeder ind sammen med de rigtige koder, for at se om Gemini rammer.
 5. Tjekke, at der **ikke** står en rød advarsel om databasen øverst i Admin.
@@ -137,6 +138,7 @@ Du skal ikke selv indtaste nøglen eller adgangskoden, medmindre brugeren udtryk
 | Hvid side eller 500 | Se PHP-fejllog. Ofte forkert PHP-version eller manglende `pdo_sqlite` |
 | "Serverfejl. Tjek at mappen data/ er skrivbar" | Trin 4 |
 | "Der er ikke sat en Gemini API-nøgle" | Nøglen indsættes i Admin → Indstillinger |
+| Usikker på om nøgle/model virker | Admin → Indstillinger → **Test nøgle** laver et lille kald til Gemini uden at gemme noget |
 | "Gemini afviste kaldet" | Forkert nøgle eller model, eller nøglen har ikke adgang til modellen |
 | "Modellen … findes ikke" | Ret modelnavnet i Admin |
 | "Gemini-kvoten er brugt op" | Free tier-grænsen er nået. Vent, eller sænk `SCAN_LIMIT_PER_HOUR` |

@@ -16,8 +16,6 @@ function gemini_read(string $imageBytes, string $mime): array {
     $key = api_key();
     if ($key === '') throw new RuntimeException('Der er ikke sat en Gemini API-nøgle. Indsæt den under Indstillinger i Admin.');
     $model = model();
-    $base = getenv('GEMINI_BASE') ?: 'https://generativelanguage.googleapis.com';
-    $url = rtrim($base, '/') . '/v1beta/models/' . rawurlencode($model) . ':generateContent';
 
     $body = [
         'contents' => [[
@@ -43,30 +41,8 @@ function gemini_read(string $imageBytes, string $mime): array {
     ];
 
     $t0 = microtime(true);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
-        CURLOPT_POSTFIELDS => json_encode($body),
-        CURLOPT_CONNECTTIMEOUT => 10,
-        CURLOPT_TIMEOUT => 60,
-    ]);
-    $raw = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-    $err = curl_error($ch);
-    curl_close($ch);
+    $res = gemini_call($key, $model, $body);
     $ms = (int)round((microtime(true) - $t0) * 1000);
-
-    if ($raw === false) throw new RuntimeException('Kunne ikke kontakte Gemini: ' . $err);
-    $res = json_decode((string)$raw, true);
-    if ($status !== 200) {
-        $msg = $res['error']['message'] ?? ('HTTP ' . $status);
-        if ($status === 429) throw new RuntimeException('Gemini-kvoten er brugt op lige nu. Vent lidt og prøv igen. (' . $msg . ')');
-        if ($status === 400 || $status === 403) throw new RuntimeException('Gemini afviste kaldet – tjek API-nøgle og modelnavn i Admin. (' . $msg . ')');
-        if ($status === 404) throw new RuntimeException('Modellen "' . $model . '" findes ikke. Vælg en anden i Admin. (' . $msg . ')');
-        throw new RuntimeException('Gemini-fejl: ' . $msg);
-    }
 
     $text = '';
     foreach (($res['candidates'][0]['content']['parts'] ?? []) as $p) {
@@ -92,6 +68,59 @@ function gemini_read(string $imageBytes, string $mime): array {
         'model' => $model,
         'ms' => $ms,
     ];
+}
+
+/** Sender et kald til Gemini og returnerer det afkodede svar. Kaster RuntimeException med dansk besked. */
+function gemini_call(string $key, string $model, array $body): array {
+    $base = getenv('GEMINI_BASE') ?: 'https://generativelanguage.googleapis.com';
+    $url = rtrim($base, '/') . '/v1beta/models/' . rawurlencode($model) . ':generateContent';
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $key],
+        CURLOPT_POSTFIELDS => json_encode($body),
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT => 60,
+    ]);
+    $raw = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+
+    if ($raw === false) throw new RuntimeException('Kunne ikke kontakte Gemini: ' . $err);
+    $res = json_decode((string)$raw, true);
+    if ($status !== 200) {
+        $msg = $res['error']['message'] ?? ('HTTP ' . $status);
+        if ($status === 429) throw new RuntimeException('Gemini-kvoten er brugt op lige nu. Vent lidt og prøv igen. (' . $msg . ')');
+        if ($status === 401 || $status === 403) throw new RuntimeException('Gemini afviste nøglen. (' . $msg . ')');
+        if ($status === 400) throw new RuntimeException('Gemini afviste kaldet – tjek API-nøgle og modelnavn. (' . $msg . ')');
+        if ($status === 404) throw new RuntimeException('Modellen "' . $model . '" findes ikke eller er ikke tilgængelig for nøglen. (' . $msg . ')');
+        throw new RuntimeException('Gemini-fejl (HTTP ' . $status . '): ' . $msg);
+    }
+    if (!is_array($res)) throw new RuntimeException('Gemini svarede ikke med gyldig JSON.');
+    return $res;
+}
+
+/** Lille testkald: virker nøglen sammen med modellen? @return array{ok:bool,ms:int,reply:string} */
+function gemini_ping(string $key, string $model): array {
+    $t0 = microtime(true);
+    $res = gemini_call($key, $model, ['contents' => [['role' => 'user', 'parts' => [['text' => 'Svar kun med ordet OK.']]]]]);
+    $reply = '';
+    foreach (($res['candidates'][0]['content']['parts'] ?? []) as $p) {
+        if (isset($p['text']) && empty($p['thought'])) $reply .= $p['text'];
+    }
+    return ['ok' => true, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'reply' => mb_substr(trim($reply), 0, 60)];
+}
+
+/** Fjerner mellemrum, linjeskift og usynlige tegn, der ofte følger med, når en nøgle kopieres. */
+function clean_key(string $k): string {
+    return (string)preg_replace('/[\s\x{00A0}\x{200B}-\x{200D}\x{2060}\x{FEFF}]+/u', '', $k);
+}
+
+/** Grundlæggende kontrol af en API-nøgle: ingen mellemrum/linjeskift, fornuftig længde. */
+function valid_key(string $k): bool {
+    return (bool)preg_match('/^[\x21-\x7E]{10,300}$/', $k);
 }
 
 /** Læs og valider et uploadet billede. @return array{0:string,1:string} [bytes, mime] */
