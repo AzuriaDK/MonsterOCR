@@ -82,7 +82,7 @@ $('cpAll').onclick = e => { const l = shown().map(r => r.code); if (!l.length) r
 setInterval(() => { if (tab === 'codes' && !document.hidden) loadCodes(); }, 15000);
 
 /* ---------- IP-log ---------- */
-const KIND = {new: ['Ny kode', ''], dup: ['Dublet', 'warn'], fix: ['Rettet', 'info'], fail: ['Ingen kode', 'warn'], error: ['Fejl', 'bad'], limit: ['Spærret (for mange)', 'bad'], deleted: ['Slettet', 'info'], login: ['Admin-login', 'info'], login_fail: ['Forkert login', 'bad'], password: ['Ny adgangskode', 'info']};
+const KIND = {read: ['Aflæst', 'info'], new: ['Ny kode', ''], dup: ['Dublet', 'warn'], fix: ['Rettet', 'info'], fail: ['Ingen kode', 'warn'], error: ['Fejl', 'bad'], limit: ['Spærret (for mange)', 'bad'], deleted: ['Slettet', 'info'], login: ['Admin-login', 'info'], login_fail: ['Forkert login', 'bad'], password: ['Ny adgangskode', 'info']};
 let lt = null;
 async function loadLog() {
   try {

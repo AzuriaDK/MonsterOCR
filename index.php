@@ -25,9 +25,19 @@ security_headers();
 #file{position:absolute;width:1px;height:1px;opacity:0}
 #res{display:flex;flex-direction:column;gap:16px}
 #status{color:var(--mut);min-height:1.5em}
-.code{font:600 clamp(34px,6vw,52px)/1.15 "Red Hat Mono",ui-monospace,monospace;letter-spacing:.08em;background:var(--soft);border:2px solid var(--line);border-radius:16px;padding:18px;text-align:center;white-space:pre}
-.code.busy{color:var(--mut);animation:pulse 1.2s infinite}
+#boxes{display:flex;flex-direction:column;gap:10px;align-items:center;padding:16px 8px;background:var(--soft);border:2px solid var(--line);border-radius:16px}
+#boxes .ln{display:flex;gap:clamp(4px,1.2vw,8px)}
+#boxes input{width:clamp(38px,7vw,54px);height:clamp(50px,9vw,66px);padding:0;text-align:center;font:600 clamp(24px,4.5vw,34px) "Red Hat Mono",ui-monospace,monospace;text-transform:uppercase;border-radius:10px;caret-color:var(--blue)}
+#boxes input.chg{border-color:var(--hot);background:#fff8dc;color:#1b1400}
+#boxes input:focus{outline:3px solid var(--blue);outline-offset:1px}
+#boxes.busy input{color:transparent;animation:pulse 1.2s infinite}
+#boxes.saved input{border-color:#7fc99a}
 @keyframes pulse{50%{opacity:.45}}
+.timer{display:flex;flex-direction:column;gap:6px}
+.track{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;width:0;background:var(--blue)}
+#tmsg{font-size:15px;font-weight:600;min-height:1.4em}
+#status{color:var(--mut);min-height:1.5em}
 #saved{font-size:15px;font-weight:600;min-height:1.4em}
 </style>
 </head>
@@ -53,85 +63,23 @@ security_headers();
 
   <section id="res" class="panel" aria-live="polite">
     <h2>Aflæst kode</h2>
-    <div id="code" class="code" contenteditable="true" spellcheck="false" aria-label="Aflæst kode, kan rettes">––––––
-––––––</div>
+    <div id="boxes" aria-label="Aflæst kode – ét felt pr. tegn"></div>
     <div id="status">Venter på et billede.</div>
-    <div id="saved"></div>
+    <div class="timer" id="timer" hidden>
+      <div class="track"><i id="bar"></i></div>
+      <div id="tmsg"></div>
+    </div>
+    <div id="saved" aria-live="polite"></div>
     <div class="row">
+      <button id="savenow" class="prim" type="button" hidden>Gem nu</button>
       <button id="copy" class="yel" type="button">Kopiér kode</button>
-      <button id="fix" class="ghost" type="button" hidden>Gem rettelse</button>
       <button id="again" class="ghost" type="button" disabled>Scan igen</button>
     </div>
-    <p class="note">Ret et forkert tegn direkte i feltet og tryk “Gem rettelse”. Når du indsender en kode, gemmes den sammen med din IP-adresse og tidspunktet.</p>
+    <p class="note">Ret et forkert tegn ved at klikke i feltet og skrive det rigtige. Koden gemmes automatisk, når du ikke har rettet i 5 sekunder. Når du indsender en kode, gemmes den sammen med din IP-adresse og tidspunktet.</p>
   </section>
 </div>
 </main>
 
-<script>
-{
-const $=id=>document.getElementById(id);
-const drop=$('drop'),file=$('file'),prev=$('prev'),code=$('code'),status=$('status'),again=$('again'),savedEl=$('saved'),fixBtn=$('fix');
-let cur=null,queue=[],busy=false,last=null;
-const norm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
-const split=c=>c.length===12?c.slice(0,6)+'\n'+c.slice(6):c;
-
-function setStatus(t,err){status.textContent=t;status.className=err?'err':''}
-function badge(el,cls,txt,rest){el.textContent='';el.className='';const b=document.createElement('span');b.className='badge '+cls;b.textContent=txt;el.append(b);if(rest)el.append(' '+rest)}
-
-function prep(f){return new Promise(ok=>{const u=URL.createObjectURL(f);const im=new Image();
-  im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok({blob:b||f,url:c.toDataURL('image/jpeg',.8)}),'image/jpeg',.9)};
-  im.onerror=()=>ok({blob:f,url:u}); // fx HEIC i browsere, der ikke kan vise det – send originalen
-  im.src=u})}
-
-async function read(item){
-  busy=true;again.disabled=true;fixBtn.hidden=true;savedEl.textContent='';code.classList.add('busy');code.textContent='······\n······';setStatus('Læser koden …');
-  try{
-    const fd=new FormData();fd.append('image',item.blob,'tap.jpg');
-    const r=await fetch('api.php?a=scan',{method:'POST',body:fd});
-    const j=await r.json().catch(()=>({error:'Serveren svarede ikke korrekt.'}));
-    code.classList.remove('busy');
-    if(!r.ok||j.error){code.textContent='––––––\n––––––';setStatus(j.error||'Fejl',true);return}
-    if(!j.found){code.textContent='––––––\n––––––';setStatus('Kunne ikke finde en kode. '+(j.unsure||'Prøv et skarpere foto tæt på tappen.'),true);return}
-    code.textContent=j.line2?j.line1+'\n'+j.line2:j.line1;
-    const odd=(j.line1&&j.line1.length!==6)||(j.line2&&j.line2.length!==6);
-    const conf=j.confidence==='high'&&!odd?'Sikker':j.confidence==='low'?'Usikker':'Nogenlunde sikker';
-    badge(status,conf==='Sikker'?'':'warn',conf,[j.unsure,odd?'Usædvanlig længde – tjek koden.':''].filter(Boolean).join(' '));
-    showSaved(j);last=j.code;
-  }catch(e){code.classList.remove('busy');code.textContent='––––––\n––––––';setStatus('Kunne ikke kontakte serveren.',true)}
-  finally{busy=false;again.disabled=!cur;next()}
-}
-function showSaved(j){
-  if(j.status==='new')badge(savedEl,'','Gemt',j.code+' er gemt.');
-  else if(j.status==='dup')badge(savedEl,'warn','Allerede scannet',j.used?'Koden er markeret som brugt.':'Koden er gemt i forvejen og ikke brugt.');
-}
-code.addEventListener('input',()=>{fixBtn.hidden=!last||norm(code.textContent)===last});
-fixBtn.onclick=async()=>{
-  const to=norm(code.textContent);if(!to)return;fixBtn.disabled=true;
-  try{const fd=new FormData();fd.append('from',last);fd.append('to',to);
-    const r=await fetch('api.php?a=fix',{method:'POST',body:fd});const j=await r.json();
-    if(j.error){badge(savedEl,'bad','Fejl',j.error)}else{showSaved(Object.assign({code:to},j));last=to;code.textContent=split(to);fixBtn.hidden=true}}
-  catch(e){badge(savedEl,'bad','Fejl','Kunne ikke gemme rettelsen.')}
-  fixBtn.disabled=false};
-
-async function take(files){
-  const imgs=[...files].filter(f=>f.type.startsWith('image/')||/\.(heic|heif)$/i.test(f.name));
-  if(!imgs.length){setStatus('Det var ikke et billede.',true);return}
-  for(const f of imgs)queue.push(await prep(f));
-  next();
-}
-function next(){if(busy||!queue.length)return;cur=queue.shift();prev.src=cur.url;drop.classList.add('has');read(cur)}
-
-$('copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(norm(code.textContent));b.textContent='Kopieret ✓';setTimeout(()=>b.textContent='Kopiér kode',1400)}catch(_){setStatus('Kunne ikke kopiere – markér koden og kopiér manuelt.',true)}};
-again.onclick=()=>{if(cur&&!busy)read(cur)};
-file.onchange=()=>{take(file.files);file.value=''};
-drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click()}});
-['dragenter','dragover'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add('over')}));
-['dragleave','drop'].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',e=>take(e.dataTransfer.files));
-window.addEventListener('dragover',e=>e.preventDefault());
-window.addEventListener('drop',e=>{if(!drop.contains(e.target)){e.preventDefault();take(e.dataTransfer.files)}});
-window.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])];if(f.length)take(f)});
-}
-</script>
+<script src="assets/scan.js"></script>
 </body>
 </html>

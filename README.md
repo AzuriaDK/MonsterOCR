@@ -2,7 +2,7 @@
 
 Scanner koden på dåsetaps (ring-pulls) med Gemini og samler dem i en admin-liste med IP-log.
 
-- **Scanner** (`index.php`): træk et foto ind, indsæt med Ctrl+V eller tag et foto på mobilen. Koden aflæses af Gemini og gemmes uden mellemrum og linjeskift.
+- **Scanner** (`index.php`): træk et foto ind, indsæt med Ctrl+V eller tag et foto på mobilen. Gemini aflæser koden, og den vises med ét felt pr. tegn, så et forkert tegn kan rettes. Koden gemmes automatisk (uden mellemrum og linjeskift) efter 5 sekunder uden rettelser, eller med det samme med “Gem nu”. Tiden kan ændres i `DELAY` øverst i `assets/scan.js`.
 - **Admin** (`admin.php`): liste over koder med hak for "brugt", søgning, filter, kopiér og slet. Desuden IP-log, testside til billeder og indstillinger.
 
 ## Krav
@@ -52,6 +52,7 @@ Gemini-nøglen kan også gives som miljøvariablen `GEMINI_API_KEY` i stedet for
 
 Loggen gemmer tidspunkt, IP, browser (user agent), kode og hændelse:
 
+- aflæst (Gemini har læst en kode, endnu ikke gemt)
 - ny kode
 - dublet
 - rettet
@@ -72,6 +73,6 @@ admin.php          admin (login, koder, log, test, indstillinger)
 api.php            JSON-API
 inc/bootstrap.php  database, sessions, hjælpefunktioner
 inc/gemini.php     kald til Gemini + upload-validering
-assets/            CSS og admin-JavaScript
+assets/            CSS, scanner- og admin-JavaScript
 data/              SQLite-database (oprettes automatisk)
 ```

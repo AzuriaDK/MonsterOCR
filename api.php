@@ -13,11 +13,10 @@ try {
 
     // ---------- offentlige ----------
     case 'scan': {
+        // Aflæser koden med Gemini, men gemmer IKKE. Gemning sker via 'submit', når brugeren er færdig.
         if (!$post) json_out(['error' => 'Kun POST.'], 405);
-        $s = db()->prepare("SELECT COUNT(*) FROM log WHERE ip = ? AND t > ? AND kind IN ('new','dup','fail','error','fix')");
-        $s->execute([client_ip(), time() - 3600]);
-        if ((int)$s->fetchColumn() >= SCAN_LIMIT_PER_HOUR) {
-            log_event('limit', null, 'Over ' . SCAN_LIMIT_PER_HOUR . ' scanninger i timen');
+        if (recent_count(['read', 'fail', 'error']) >= SCAN_LIMIT_PER_HOUR) {
+            log_event('limit', null, 'Over ' . SCAN_LIMIT_PER_HOUR . ' aflæsninger i timen');
             json_out(['error' => 'Du har scannet mange taps på kort tid. Vent lidt og prøv igen.'], 429);
         }
         [$bytes, $mime] = read_upload();
@@ -31,26 +30,37 @@ try {
             log_event('fail', null, $r['unsure'] ?: 'Ingen kode fundet');
             json_out(['ok' => true, 'found' => false] + $r);
         }
-        $res = save_code($r['code']);
-        log_event($res['status'], $r['code'], $r['confidence'] . ($r['unsure'] ? ' – ' . $r['unsure'] : ''));
-        json_out(['ok' => true, 'found' => true] + $r + $res);
+        log_event('read', $r['code'], 'Aflæst (' . $r['confidence'] . ')' . ($r['unsure'] ? ' – ' . $r['unsure'] : ''));
+        json_out(['ok' => true, 'found' => true, 'existing' => existing($r['code'])] + $r);
     }
 
-    case 'fix': {
+    case 'check': {
+        // Findes koden allerede? Bruges mens brugeren retter.
+        $c = norm_code((string)($_GET['code'] ?? ''));
+        json_out(['existing' => $c === '' ? null : existing($c)]);
+    }
+
+    case 'submit': {
+        // Gemmer den endelige kode. original = hvad Gemini læste, replace = kode denne klient allerede har gemt for samme billede.
         if (!$post) json_out(['error' => 'Kun POST.'], 405);
-        $from = norm_code((string)($_POST['from'] ?? ''));
-        $to = norm_code((string)($_POST['to'] ?? ''));
-        if ($to === '' || strlen($to) > 32) json_out(['error' => 'Ugyldig kode.'], 400);
-        $s = db()->prepare("SELECT COUNT(*) FROM log WHERE ip = ? AND t > ? AND kind IN ('new','dup','fail','error','fix')");
-        $s->execute([client_ip(), time() - 3600]);
-        if ((int)$s->fetchColumn() >= SCAN_LIMIT_PER_HOUR) json_out(['error' => 'For mange indsendelser på kort tid. Vent lidt.'], 429);
-        if ($from === $to) json_out(['ok' => true, 'status' => 'same']);
-        // Fjern kun den forkerte kode, hvis den netop er oprettet fra samme IP og ikke er brugt.
-        $d = db()->prepare('DELETE FROM codes WHERE code = ? AND ip = ? AND used = 0 AND created_at > ?');
-        $d->execute([$from, client_ip(), time() - 1800]);
-        $res = save_code($to);
-        log_event('fix', $to, 'Rettet fra ' . $from . ($res['status'] === 'dup' ? ' (fandtes allerede)' : ''));
-        json_out(['ok' => true] + $res);
+        $code = norm_code((string)($_POST['code'] ?? ''));
+        $orig = norm_code((string)($_POST['original'] ?? ''));
+        $replace = norm_code((string)($_POST['replace'] ?? ''));
+        if ($code === '' || strlen($code) > 32) json_out(['error' => 'Ugyldig kode.'], 400);
+        if (recent_count(['new', 'dup', 'fix']) >= SCAN_LIMIT_PER_HOUR) json_out(['error' => 'For mange indsendelser på kort tid. Vent lidt.'], 429);
+        if ($replace !== '' && $replace !== $code) {
+            // Fjern kun den tidligere gemte kode, hvis den netop er oprettet fra samme IP og ikke er brugt.
+            db()->prepare('DELETE FROM codes WHERE code = ? AND ip = ? AND used = 0 AND created_at > ?')
+                ->execute([$replace, client_ip(), time() - 1800]);
+        }
+        $res = save_code($code);
+        $from = $replace !== '' ? $replace : $orig;
+        if ($from !== '' && $from !== $code) {
+            log_event('fix', $code, 'Rettet fra ' . $from . ($res['status'] === 'dup' ? ' (fandtes allerede)' : ''));
+        } else {
+            log_event($res['status'], $code, $res['status'] === 'dup' ? 'Fandtes allerede' : null);
+        }
+        json_out(['ok' => true, 'code' => $code] + $res);
     }
 
     // ---------- admin ----------
@@ -87,7 +97,7 @@ try {
             } else {
                 $s = db()->query('SELECT * FROM log ORDER BY id DESC LIMIT 500');
             }
-            $ips = db()->query("SELECT ip, COUNT(*) n, SUM(kind='new') nyt, SUM(kind='dup') dub, MAX(t) sidst FROM log WHERE kind IN ('new','dup','fix','fail') GROUP BY ip ORDER BY n DESC LIMIT 50")->fetchAll();
+            $ips = db()->query("SELECT ip, SUM(kind IN ('new','dup','fix')) n, SUM(kind='new') nyt, SUM(kind='dup') dub, MAX(t) sidst FROM log WHERE kind IN ('new','dup','fix','fail','read') GROUP BY ip ORDER BY n DESC LIMIT 50")->fetchAll();
             json_out(['log' => $s->fetchAll(), 'ips' => $ips]);
         }
 
@@ -174,6 +184,21 @@ function db_exposed(): bool {
     $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);
     return $code === 200;
+}
+
+function recent_count(array $kinds): int {
+    $in = implode(',', array_fill(0, count($kinds), '?'));
+    $s = db()->prepare("SELECT COUNT(*) FROM log WHERE ip = ? AND t > ? AND kind IN ($in)");
+    $s->execute(array_merge([client_ip(), time() - 3600], $kinds));
+    return (int)$s->fetchColumn();
+}
+
+/** null hvis koden ikke findes, ellers ['used'=>0|1] */
+function existing(string $code): ?array {
+    $s = db()->prepare('SELECT used FROM codes WHERE code = ?');
+    $s->execute([$code]);
+    $u = $s->fetchColumn();
+    return $u === false ? null : ['used' => (int)$u];
 }
 
 /** @return array{status:string,used:int} */
