@@ -1,0 +1,37 @@
+:root{color-scheme:light dark;--bg:#eef1f4;--card:#fff;--ink:#0c1a26;--mut:#5b6b78;--line:#d3dbe2;--blue:#1497d4;--deep:#0a4f80;--hot:#ffd23f;--bad:#c8352a;--ok:#1d6b3a;--soft:#f3f6f8}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1620;--card:#16222e;--ink:#e9f0f6;--mut:#93a4b3;--line:#2a3a49;--deep:#0a3556;--bad:#ff7a6b;--ok:#8fe0a9;--soft:#0f1a24}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;margin:0}
+button,.btn{font:600 16px "Red Hat Text",system-ui,sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 18px;cursor:pointer;color:inherit;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:disabled{opacity:.5;cursor:default}
+input,select{font:16px "Red Hat Text",system-ui,sans-serif;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+.panel{background:var(--card);border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:24px}
+.ghost{background:transparent;border:2px solid var(--line)}
+.prim{background:var(--blue);color:#fff}
+.yel{background:var(--hot);color:#1b1400}
+.err{color:var(--bad)}
+.note{font-size:14px;color:var(--mut);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+[hidden]{display:none!important}
+header{background:var(--deep);color:#fff;padding:22px 0 92px}
+header .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+header nav{display:flex;gap:6px;flex-wrap:wrap}
+header nav a{color:#fff;text-decoration:none;font-weight:600;padding:8px 14px;border-radius:99px;border:2px solid rgba(255,255,255,.3)}
+header nav a.on{background:#fff;color:var(--deep);border-color:#fff}
+header .logo{font:800 18px "Red Hat Display",sans-serif;opacity:.9}
+header h1{font-size:clamp(32px,6vw,52px);font-weight:800}
+header p{margin:8px 0 0;color:#cfe6f5;max-width:60ch}
+main{margin-top:-64px;padding-bottom:48px}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:99px;background:#e3f3e8;color:#1d6b3a}
+.badge.warn{background:#fff2d6;color:#8a5a00}
+.badge.info{background:#e6f4fb;color:#0a4f80}
+.badge.bad{background:#fde5e2;color:#a52a20}
+.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-weight:600}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

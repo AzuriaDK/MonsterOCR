@@ -1,0 +1,4 @@
+data/*.sqlite*
+!data/.htaccess
+!data/index.html
+.DS_Store
